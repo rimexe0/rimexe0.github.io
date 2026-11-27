@@ -180,23 +180,6 @@ export default async function Home() {
                   className="border-[1.5px] border-[#b7719c] bg-[#b7719c] text-white rounded-none"
                 />
               </div>
-              <div className="flex">
-                <ItemsCardLink
-                  title="github"
-                  link="https://github.com/rimexe0"
-                  className="bg-black border-[1.5px] border-black text-white"
-                />
-                <ItemsCardLink
-                  title="linkedin"
-                  link="https://www.linkedin.com/in/rimexe/"
-                  className="bg-[#005889] border-[1.5px] border-[#005889] text-white"
-                />
-                <ItemsCardLink
-                  title="portfolio"
-                  link="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-                  className="bg-[#728900] border-[1.5px] border-[#728900] text-white "
-                />
-              </div>
             </ItemsCardContent>
           </ItemsCard>
         </div>

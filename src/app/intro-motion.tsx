@@ -36,6 +36,11 @@ export default function IntroMotion() {
         ".homepage-entry .card-shell, #logopart"
       ),
     ].filter((el) => !previousNames.has(el.dataset.vt ?? ""));
+    // Every card may be morphing (e.g. blog list -> post), leaving nothing
+    // to fade. Motion throws on an empty list in dev, so skip it.
+    if (fading.length === 0) {
+      return;
+    }
     const animation = animate(
       fading,
       { opacity: [0, 1] },

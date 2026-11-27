@@ -4,6 +4,7 @@ import "./globals.css";
 import Background from "./background";
 import Navbar from "./navbar";
 import SideNav from "@/components/side-nav";
+import SocialDock from "@/components/social-dock";
 import { HistoryTracker } from "@/components/go-back";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 const fontSans = FontSans({
@@ -62,7 +63,11 @@ const personJsonLd = {
     name: "Izmir University of Economics",
   },
   knowsAbout: ["Rust", "React", "Next.js", "TypeScript", "Tauri", "Electron"],
-  sameAs: ["https://github.com/rimexe0", "https://www.linkedin.com/in/rimexe/"],
+  sameAs: [
+    "https://github.com/rimexe0",
+    "https://www.linkedin.com/in/rimexe/",
+    "https://x.com/rime_cyou",
+  ],
 };
 
 export default function RootLayout({
@@ -90,8 +95,9 @@ export default function RootLayout({
         <SpeedInsights />
         {/* <Navbar /> */}
         <SideNav />
+        <SocialDock />
         <HistoryTracker />
-        <div className="z-10 relative w-[85%] mx-auto">{children}</div>
+        <div className="z-10 relative w-[85%] mx-auto pb-20">{children}</div>
       </body>
     </html>
   );
