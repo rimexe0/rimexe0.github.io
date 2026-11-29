@@ -28,6 +28,37 @@ export default async function Home() {
         >
           <ItemsCard title="Projects" number={1}>
             <ItemsCardContent
+              title="Telemetry"
+              desc="Self-hosted screen time tracker and distraction blocker for Mac, Linux and Android."
+            >
+              <div className="flex">
+                <ItemsCardTech
+                  title="Go"
+                  className="border-[1.5px] border-[#00add8] bg-[#00add8] text-black rounded-none"
+                />
+                <ItemsCardTech
+                  title="Kotlin"
+                  className="border-[1.5px] border-[#7f52ff] bg-[#7f52ff] text-white rounded-none"
+                />
+                <ItemsCardTech
+                  title="Svelte"
+                  className="border-[1.5px] border-[#ff3e00] bg-[#ff3e00] text-white rounded-none"
+                />
+              </div>
+              <div className="flex">
+                <ItemsCardLink
+                  title="github"
+                  link="https://github.com/rimexe0/telemetry"
+                  className="bg-black border-[1.5px] border-black text-white"
+                />
+                <ItemsCardLink
+                  title="website"
+                  link="https://te.rime.cyou"
+                  className="bg-black border-[1.5px] border-black text-white"
+                />
+              </div>
+            </ItemsCardContent>
+            <ItemsCardContent
               title="Meva"
               desc="Local-first media library for collecting, tagging, and searching media."
               number={1}
@@ -107,29 +138,6 @@ export default async function Home() {
               </div>
             </ItemsCardContent>
             <ItemsCardContent
-              title="Githubers"
-              desc="Self-hosted GitHub Projects watcher with agent runs and local-model summaries."
-              number={4}
-            >
-              <div className="flex">
-                <ItemsCardTech
-                  title="Next.js"
-                  className="border-[1.5px] border-white bg-white text-black rounded-none"
-                />
-                <ItemsCardTech
-                  title="TypeScript"
-                  className="border-[1.5px] border-[#3178c6] bg-[#3178c6] text-white rounded-none"
-                />
-              </div>
-              <div className="flex">
-                <ItemsCardLink
-                  title="github"
-                  link="https://github.com/rimexe0/Githubers"
-                  className="bg-black border-[1.5px] border-black text-white"
-                />
-              </div>
-            </ItemsCardContent>
-            <ItemsCardContent
               title="Wooter Hall Keypad"
               desc="Web Serial configurator and firmware for a two-key Hall-effect keypad."
               number={5}
@@ -165,7 +173,8 @@ export default async function Home() {
         <div id="aboutpart" className="homepage-entry mb-10">
           <ItemsCard title="About" number={2}>
             <ItemsCardContent
-              title="Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir Emir"
+              title="Emir"
+              echo={" Emir".repeat(27)}
               desc="Webdevmaxxer. graduated from IEU"
               number={1}
               className="text-white"

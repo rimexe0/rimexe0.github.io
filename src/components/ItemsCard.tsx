@@ -67,12 +67,23 @@ const ItemsCard = ({
     </ViewTransition>
   );
 };
-export const ItemsCardContent = ({ title, desc, children, number }: any) => {
+// `echo` is extra text drawn after the title by CSS (data-echo in
+// globals.css): it shows on screen but isn't part of the page text, so
+// search engines only read the title.
+export const ItemsCardContent = ({
+  title,
+  desc,
+  children,
+  number,
+  echo,
+}: any) => {
   return (
     // Hover styles live in globals.css (.card-item).
     <div className="card-item my-2 text-ink border-0">
       <div className="card-entry-content mx-1 text-ink">
-        <h3 className="text-xl text-ink text-nowrap">{title}</h3>
+        <h3 className="text-xl text-ink text-nowrap" data-echo={echo}>
+          {title}
+        </h3>
         <p className="">{desc}</p>
         <div className="flex my-2 justify-between">{children}</div>
       </div>

@@ -635,3 +635,9 @@ html[data-exp~="expDot"] .exp-dot {
     translate: 40px 0;
   }
 }
+
+/* Card titles with an "echo" (ItemsCardContent): repeated text drawn by CSS,
+   so it isn't part of the page text search engines read. */
+[data-echo]::after {
+  content: attr(data-echo);
+}
