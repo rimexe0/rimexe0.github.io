@@ -641,3 +641,34 @@ html[data-exp~="expDot"] .exp-dot {
 [data-echo]::after {
   content: attr(data-echo);
 }
+
+/* People-only text (ItemsCardContent humanDesc): it lives only here, so
+   it's drawn on screen but isn't in the page's HTML for agents to read. */
+[data-human="about"]::before {
+  content: "Builds self-hosted apps, cheap hardware, and tools AI agents can actually use. Graduated from IEU.";
+}
+
+/* The note for agents (agent-hello.tsx): in the HTML but hidden on screen,
+   until the page detects an agent (html[data-agent]); then it replaces the
+   people-only description. */
+.agent-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html[data-agent] .agent-note {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+
+html[data-agent] [data-human] {
+  display: none;
+}

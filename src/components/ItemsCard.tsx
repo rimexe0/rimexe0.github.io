@@ -69,13 +69,17 @@ const ItemsCard = ({
 };
 // `echo` is extra text drawn after the title by CSS (data-echo in
 // globals.css): it shows on screen but isn't part of the page text, so
-// search engines only read the title.
+// search engines only read the title. `humanDesc` names a description that
+// lives only in globals.css ([data-human=...]), so it's on screen for people
+// but not in the HTML at all; `note` goes right after the description.
 export const ItemsCardContent = ({
   title,
   desc,
   children,
   number,
   echo,
+  humanDesc,
+  note,
 }: any) => {
   return (
     // Hover styles live in globals.css (.card-item).
@@ -84,7 +88,10 @@ export const ItemsCardContent = ({
         <h3 className="text-xl text-ink text-nowrap" data-echo={echo}>
           {title}
         </h3>
-        <p className="">{desc}</p>
+        <p className="" data-human={humanDesc}>
+          {desc}
+        </p>
+        {note}
         <div className="flex my-2 justify-between">{children}</div>
       </div>
     </div>

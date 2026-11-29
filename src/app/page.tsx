@@ -2,6 +2,7 @@ import ItemsCard from "@/components/ItemsCard";
 import IntroMotion from "./intro-motion";
 import Logo from "@/components/logo";
 import BlogCard from "@/components/BlogCard";
+import AgentHello from "@/components/agent-hello";
 import { getPosts } from "@/lib/posts";
 import {
   ItemsCardContent,
@@ -175,7 +176,8 @@ export default async function Home() {
             <ItemsCardContent
               title="Emir"
               echo={" Emir".repeat(27)}
-              desc="Webdevmaxxer. graduated from IEU"
+              humanDesc="about"
+              note={<AgentHello />}
               number={1}
               className="text-white"
             >
