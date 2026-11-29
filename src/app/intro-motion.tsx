@@ -1,9 +1,22 @@
 "use client";
 
-import { animate, stagger } from "motion";
+import { spring, stagger } from "motion";
+import { animate as animateMini } from "motion/mini";
 import { useEffect, useLayoutEffect } from "react";
 
 const EASE_OUT = [0.019, 0.791, 0.352, 1.009] as const;
+
+// The small native (WAAPI) animate. Springs become CSS linear() easings, so
+// the browser runs everything off the main thread. Skips empty lists, which
+// motion throws on in dev.
+function animate(
+  elements: HTMLElement[] | NodeListOf<HTMLElement>,
+  ...rest: Parameters<typeof animateMini> extends [unknown, ...infer R]
+    ? R
+    : never
+) {
+  return elements.length > 0 ? animateMini(elements, ...rest) : null;
+}
 
 // Transition names of the cards on the previous page. A card whose name was
 // also on the previous page morphs in the view transition, so we leave it
@@ -37,16 +50,13 @@ export default function IntroMotion() {
       ),
     ].filter((el) => !previousNames.has(el.dataset.vt ?? ""));
     // Every card may be morphing (e.g. blog list -> post), leaving nothing
-    // to fade. Motion throws on an empty list in dev, so skip it.
-    if (fading.length === 0) {
-      return;
-    }
+    // to fade.
     const animation = animate(
       fading,
       { opacity: [0, 1] },
       { duration: 0.25, ease: EASE_OUT }
     );
-    return () => animation.stop();
+    return () => animation?.stop();
   }, []);
 
   useEffect(() => {
@@ -71,14 +81,14 @@ export default function IntroMotion() {
       animate(
         logoLetters,
         {
-          x: ["3em", 0],
-          y: ["1.1em", 0],
+          transform: [
+            "translate(3em, 1.1em) scale(1.3) rotate(45deg)",
+            "translate(0em, 0em) scale(1) rotate(0deg)",
+          ],
           opacity: [0, 1],
-          rotate: [45, 0],
-          scale: [1.3, 1],
         },
         {
-          type: "spring",
+          type: spring,
           mass: 1,
           stiffness: 80,
           damping: 10,
@@ -88,7 +98,7 @@ export default function IntroMotion() {
       ),
       animate(
         entries,
-        { y: [100, 0] },
+        { transform: ["translateY(100px)", "translateY(0px)"] },
         { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
       ),
       animate(
@@ -98,7 +108,13 @@ export default function IntroMotion() {
       ),
       animate(
         contentEntries,
-        { y: [100, 0], opacity: [0, 1], scale: [0.94, 1], rotateY: [-12, 0] },
+        {
+          transform: [
+            "translateY(100px) scale(0.94) rotateY(-12deg)",
+            "translateY(0px) scale(1) rotateY(0deg)",
+          ],
+          opacity: [0, 1],
+        },
         {
           duration: 0.45,
           ease: [0.22, 1, 0.36, 1],
@@ -107,12 +123,14 @@ export default function IntroMotion() {
       ),
     ];
 
-    Promise.all(animations.map((animation) => animation.finished)).then(() => {
-      root.classList.add("intro-done");
-    });
+    Promise.all(animations.map((animation) => animation?.finished)).then(
+      () => {
+        root.classList.add("intro-done");
+      }
+    );
 
     return () => {
-      animations.forEach((animation) => animation.stop());
+      animations.forEach((animation) => animation?.stop());
     };
   }, []);
 

@@ -1,278 +1,218 @@
 "use client";
-import { motion, useAnimationFrame, useMotionValue } from "motion/react";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
-import React, { useEffect } from "react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { preload } from "react-dom";
 import { generateColor } from "@/components/helpers/helping";
+import { getSwitches, onSwitchesChange } from "@/lib/switchboard";
 
-const FIRST_LAYER_WIDTH = 140;
-const SECOND_LAYER_WIDTH = 130;
-const LAYER_HEIGHT = 140;
-const EXTRA_TRACK_ITEMS = 2;
-// Logos added past both ends of every row, so rows always end off-screen and
-// logos slide out of view instead of vanishing at the row end.
-const EDGE_ITEMS = 2;
-const LOGO_MIN_SIZE = 100;
-const LOGO_MAX_SIZE = 150;
-const LOGO_SIZE_RATIO = 0.14;
-const LOGO_HORIZONTAL_MARGIN_RATIO = 0.12;
-const LOGO_VERTICAL_MARGIN_RATIO = 0.9;
-const SCROLL_DURATION = 4000;
-
-type BackgroundMetrics = {
-  logoSize: number;
-  marginLeft: number;
-  marginBottom: number;
-  pitch: number;
-  logoCount: number;
-};
-
-function getBackgroundMetrics(width: number, height: number): BackgroundMetrics {
-  const shortEdge = Math.min(width, height);
-  const logoSize = Math.min(
-    LOGO_MAX_SIZE,
-    Math.max(LOGO_MIN_SIZE, Math.round(shortEdge * LOGO_SIZE_RATIO))
-  );
-  const marginLeft = Math.round(logoSize * LOGO_HORIZONTAL_MARGIN_RATIO);
-  const marginBottom = Math.round(logoSize * LOGO_VERTICAL_MARGIN_RATIO);
-  const pitch = logoSize + marginLeft;
-  const rowHeight = logoSize + marginBottom;
-  const columns =
-    Math.ceil((width * (FIRST_LAYER_WIDTH / 100)) / pitch) +
-    EXTRA_TRACK_ITEMS;
-  const rows =
-    Math.ceil((height * (LAYER_HEIGHT / 100)) / rowHeight) + EXTRA_TRACK_ITEMS;
-
-  return {
-    logoSize,
-    marginLeft,
-    marginBottom,
-    pitch,
-    logoCount: (columns + EDGE_ITEMS * 2) * rows,
-  };
-}
-
-function BackgroundLogo({
-  logoSize,
-  marginLeft,
-  marginBottom,
-}: {
-  logoSize: number;
-  marginLeft: number;
-  marginBottom: number;
-}) {
-  return (
-    <div aria-hidden="true">
-      <Image
-        src="/logo.png"
-        width={logoSize}
-        height={logoSize}
-        alt=""
-        loading="eager"
-        style={{ marginBottom, marginLeft }}
-      />
-    </div>
-  );
-}
+// Logo sizes and the 4s-per-logo scroll live in globals.css (.bg-*). Each
+// layer is one tiled background, and the scroll is a CSS animation, so the
+// browser runs it off the main thread. JS only sets the scroll speed (the
+// intro, blog pages, focus, the switchboard) and moves the layers with the
+// mouse.
+const STOP_EASING_MS = 500;
+const START_EASING_MS = 600;
+// On a fresh load the logos start this many times faster than the normal
+// drift and slow down to their resting speed (stopped, unless the
+// switchboard turns the scroll on).
+const INTRO_SPEED = 80;
+const INTRO_MS = 1400;
 
 export default function Background() {
   // Fade and stop the logos on blog pages so the text is easier to read.
   const calm = usePathname().startsWith("/blog");
-  const [x, setX] = React.useState(0);
-  const [y, setY] = React.useState(0);
-  const [metrics, setMetrics] = React.useState<BackgroundMetrics | null>(null);
-  const leftScroll = useMotionValue(0);
-  const rightScroll = useMotionValue(-112);
-  const wrapDistance = useRef(112);
-  const scrollRate = useRef(1);
-  const targetScrollRate = useRef(1);
   const calmRef = useRef(calm);
+  const scrollRate = useRef(1);
 
-  useEffect(() => {
-    calmRef.current = calm;
-    targetScrollRate.current = calm ? 0 : 1;
-  }, [calm]);
+  preload("/bg-logo.webp", { as: "image", fetchPriority: "high" });
 
   useEffect(() => {
     const previousColor = document.body.style.backgroundColor;
-    document.body.style.backgroundColor = generateColor();
+    const color = generateColor();
+    document.body.style.backgroundColor = color;
+    // Read by the fake-blur prototype (fake-blur.tsx).
+    document.documentElement.style.setProperty("--page-bg", color);
 
     return () => {
       document.body.style.backgroundColor = previousColor;
     };
   }, []);
 
+  // Resting speed: 0 on blog pages, while the window isn't focused and when
+  // the switchboard's scroll is off (the default); 1 otherwise. Changes ease
+  // in and out. At 0 the animations are paused so nothing runs. For reduced
+  // motion, CSS removes the animations and the intro is skipped.
+  const updateScroll = useRef<() => void>(undefined);
   useEffect(() => {
     let frame: number | undefined;
-
-    const updateMetrics = () => {
-      const nextMetrics = getBackgroundMetrics(
-        window.innerWidth,
-        window.innerHeight
+    let last: number | undefined;
+    let target = 1;
+    let introStart: number | undefined;
+    let introPending = !window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches;
+    if (introPending) {
+      scrollRate.current = INTRO_SPEED;
+    } else {
+      document.documentElement.classList.add("bg-intro");
+    }
+    // Includes the copies inside cards when the fake-blur prototype is on.
+    const animations = () =>
+      [...document.querySelectorAll(".bg-mover")].flatMap((mover) =>
+        mover.getAnimations()
       );
 
-      setMetrics((currentMetrics) => {
-        if (
-          currentMetrics?.logoSize === nextMetrics.logoSize &&
-          currentMetrics.marginLeft === nextMetrics.marginLeft &&
-          currentMetrics.marginBottom === nextMetrics.marginBottom &&
-          currentMetrics.logoCount === nextMetrics.logoCount
-        ) {
-          return currentMetrics;
+    const step = (now: number) => {
+      const delta = last === undefined ? 0 : now - last;
+      last = now;
+      if (introPending) {
+        introPending = false;
+        // The switchboard has loaded saved switches by the first frame.
+        introStart = getSwitches().expNoIntro ? undefined : now;
+        if (introStart === undefined) {
+          // Experiment: no intro at all, logos just appear.
+          scrollRate.current = target;
+          document.documentElement.classList.add("bg-no-intro");
         }
-
-        return nextMetrics;
-      });
-    };
-
-    const scheduleMetricsUpdate = () => {
-      if (frame !== undefined) {
-        return;
+        // Fades the logos in (see .bg-intro in globals.css).
+        document.documentElement.classList.add("bg-intro");
+      }
+      if (introStart !== undefined) {
+        // Fast to resting speed; the speed falls off like an ease-out curve.
+        const progress = Math.min(1, (now - introStart) / INTRO_MS);
+        scrollRate.current =
+          target + (INTRO_SPEED - target) * (1 - progress) ** 3;
+        if (progress === 1) {
+          introStart = undefined;
+        }
+      } else {
+        const easingDuration = target === 0 ? STOP_EASING_MS : START_EASING_MS;
+        const easingFactor = 1 - Math.exp((-5 * delta) / easingDuration);
+        const next =
+          scrollRate.current + (target - scrollRate.current) * easingFactor;
+        scrollRate.current = Math.abs(target - next) < 0.005 ? target : next;
       }
 
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        updateMetrics();
-      });
+      for (const animation of animations()) {
+        animation.playbackRate = scrollRate.current;
+        if (scrollRate.current === 0) {
+          animation.pause();
+        } else if (animation.playState === "paused") {
+          animation.play();
+        }
+      }
+
+      const settled =
+        scrollRate.current === target &&
+        introStart === undefined &&
+        !introPending;
+      frame = settled ? undefined : requestAnimationFrame(step);
     };
 
-    const viewport = window.visualViewport;
-    scheduleMetricsUpdate();
-    window.addEventListener("resize", scheduleMetricsUpdate);
-    viewport?.addEventListener("resize", scheduleMetricsUpdate);
-
+    const update = () => {
+      const focused = document.hasFocus();
+      document.documentElement.classList.toggle("window-blurred", !focused);
+      target = calmRef.current || !focused || !getSwitches().scroll ? 0 : 1;
+      if (
+        frame === undefined &&
+        (scrollRate.current !== target || introPending)
+      ) {
+        last = undefined;
+        frame = requestAnimationFrame(step);
+      }
+    };
+    updateScroll.current = update;
+    update();
+    window.addEventListener("focus", update);
+    window.addEventListener("blur", update);
+    const stopWatchingSwitches = onSwitchesChange(update);
     return () => {
+      stopWatchingSwitches();
+      window.removeEventListener("focus", update);
+      window.removeEventListener("blur", update);
       if (frame !== undefined) {
         cancelAnimationFrame(frame);
       }
-      window.removeEventListener("resize", scheduleMetricsUpdate);
-      viewport?.removeEventListener("resize", scheduleMetricsUpdate);
     };
   }, []);
 
   useEffect(() => {
-    if (!metrics) {
-      return;
-    }
+    calmRef.current = calm;
+    document.documentElement.toggleAttribute("data-calm", calm);
+    updateScroll.current?.();
+  }, [calm]);
 
-    const previousPitch = wrapDistance.current;
-    const leftProgress = leftScroll.get() / previousPitch;
-    const rightProgress = rightScroll.get() / previousPitch;
-
-    wrapDistance.current = metrics.pitch;
-    leftScroll.set(leftProgress * metrics.pitch);
-    rightScroll.set(rightProgress * metrics.pitch);
-  }, [leftScroll, metrics, rightScroll]);
-
-  // Wider than the layer by EDGE_ITEMS logos on each side. Shifting left by
-  // whole logos keeps every logo exactly where it was.
-  const trackSize = metrics
-    ? {
-        width: `calc(100% + ${metrics.pitch * EDGE_ITEMS * 2}px)`,
-        marginLeft: -metrics.pitch * EDGE_ITEMS,
-      }
-    : { width: "100%" };
-
-  const imgRow = React.useMemo(() => {
-    if (!metrics) {
-      return null;
-    }
-
-    return Array.from({ length: metrics.logoCount }, (_, index) => (
-      <BackgroundLogo
-        key={index}
-        logoSize={metrics.logoSize}
-        marginLeft={metrics.marginLeft}
-        marginBottom={metrics.marginBottom}
-      />
-    ));
-  }, [metrics]);
-
+  // Mouse parallax: the layers move in opposite directions.
   useEffect(() => {
+    let frame: number | undefined;
+    let x = 0;
+    let y = 0;
+    const apply = () => {
+      frame = undefined;
+      for (const layer of document.querySelectorAll<HTMLElement>(
+        '[data-bg-layer="1"]'
+      )) {
+        layer.style.transform = `translate(${x}px, ${y}px)`;
+      }
+      for (const layer of document.querySelectorAll<HTMLElement>(
+        '[data-bg-layer="2"]'
+      )) {
+        layer.style.transform = `translate(${-x}px, ${-y + 100}px)`;
+      }
+    };
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = (event: MouseEvent) => {
-      if (calmRef.current) {
+      if (
+        calmRef.current ||
+        reducedMotion.matches ||
+        !document.hasFocus() ||
+        !getSwitches().parallax
+      ) {
         return;
       }
-      setX((event.clientX - window.innerWidth / 2) / 50);
-      setY((event.clientY - window.innerHeight / 2) / 50);
+      x = (event.clientX - window.innerWidth / 2) / 50;
+      y = (event.clientY - window.innerHeight / 2) / 50;
+      frame ??= requestAnimationFrame(apply);
     };
 
     window.addEventListener("mousemove", update);
     return () => {
       window.removeEventListener("mousemove", update);
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+      }
     };
   }, []);
-
-  useAnimationFrame((_time, delta) => {
-    const easingDuration = targetScrollRate.current === 0 ? 500 : 600;
-    const easingFactor = 1 - Math.exp((-5 * delta) / easingDuration);
-    const nextRate =
-      scrollRate.current +
-      (targetScrollRate.current - scrollRate.current) * easingFactor;
-
-    scrollRate.current =
-      Math.abs(targetScrollRate.current - nextRate) < 0.005
-        ? targetScrollRate.current
-        : nextRate;
-
-    const distance =
-      (wrapDistance.current / SCROLL_DURATION) * scrollRate.current * delta;
-    const wrapOffset = (value: number) => {
-      const remainder = value % wrapDistance.current;
-      return remainder > 0 ? remainder - wrapDistance.current : remainder;
-    };
-
-    leftScroll.set(wrapOffset(leftScroll.get() - distance));
-    rightScroll.set(wrapOffset(rightScroll.get() + distance));
-  });
 
   return (
     <div aria-hidden="true">
       <div className="opacity-[0.50] absolute" id="noise"></div>
       <div
-        className={`fixed inset-0 overflow-hidden pointer-events-none transition-opacity duration-700 ease-[var(--ease-out)] ${
+        className={`bg-logos fixed inset-0 overflow-hidden pointer-events-none transition-opacity duration-700 ease-[var(--ease-out)] ${
           calm ? "opacity-15" : ""
         }`}
       >
         <div
-          className="absolute inset-0"
+          className="bg-rotator absolute inset-0"
           style={{ transform: "translate(-17.5%, -15.5556%) rotate(-12deg)" }}
         >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="absolute mix-blend-multiply"
-            style={{
-              width: `${FIRST_LAYER_WIDTH}%`,
-              height: `${LAYER_HEIGHT}%`,
-              transform: `translate(${x}px, ${y}px)`,
-            }}
+          <div
+            data-bg-layer="1"
+            className="bg-layer absolute mix-blend-multiply w-[140%] h-[140%]"
+            style={{ transform: "translate(0px, 0px)" }}
           >
-            <motion.div
-              className="flex flex-wrap"
-              style={{ x: leftScroll, ...trackSize }}
-            >
-              {imgRow}
-            </motion.div>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="absolute"
-            style={{
-              width: `${SECOND_LAYER_WIDTH}%`,
-              height: `${LAYER_HEIGHT}%`,
-              transform: `translate(${-x}px, ${-y + 100}px)`,
-            }}
+            <div className="bg-mover bg-mover-left">
+              <div className="bg-track" />
+            </div>
+          </div>
+          <div
+            data-bg-layer="2"
+            className="bg-layer absolute w-[130%] h-[140%]"
+            style={{ transform: "translate(0px, 100px)" }}
           >
-            <motion.div
-              className="flex flex-wrap"
-              style={{ x: rightScroll, ...trackSize }}
-            >
-              {imgRow}
-            </motion.div>
-          </motion.div>
+            <div className="bg-mover bg-mover-right">
+              <div className="bg-track" />
+            </div>
+          </div>
         </div>
       </div>
     </div>

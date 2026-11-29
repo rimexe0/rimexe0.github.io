@@ -61,7 +61,11 @@ export function CloseOnOutside({ fallback }: { fallback: string }) {
       if (event.key === "Escape") goBack();
     };
     const onClick = (event: MouseEvent) => {
-      if (!(event.target as Element).closest(".card-shell, nav")) goBack();
+      if (
+        !(event.target as Element).closest(".card-shell, nav, [data-switchboard]")
+      ) {
+        goBack();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("click", onClick);

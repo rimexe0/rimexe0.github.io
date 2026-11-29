@@ -16,7 +16,7 @@ export default function SideNav() {
   return (
     <nav
       inert={hidden}
-      className={`fixed right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1 border-2 border-dashed border-ink backdrop-blur transition-[translate] duration-300 ease-[var(--ease-out)] ${
+      className={`side-nav fixed right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1 border-2 border-dashed border-ink backdrop-blur transition-[translate] duration-300 ease-[var(--ease-out)] ${
         hidden ? "translate-x-[calc(100%+2rem)]" : ""
       }`}
       style={{

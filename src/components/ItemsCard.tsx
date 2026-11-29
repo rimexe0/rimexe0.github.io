@@ -2,10 +2,10 @@
 
 import React, { ViewTransition } from "react";
 import { generateColor } from "./helpers/helping";
-import { motion } from "motion/react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { blurBehindMorph, morphsIntoCard } from "@/lib/morph-blur";
+import { FakeBackdrop } from "./fake-blur";
 // Cards with the same name on two pages morph into each other.
 // The title is an <h2> unless the page needs it as its main <h1>.
 const ItemsCard = ({
@@ -46,11 +46,15 @@ const ItemsCard = ({
      `,
           className
         )}
-        style={{
-          background: generateColor(title),
-        }}
+        style={
+          {
+            background: generateColor(title),
+            "--card-color": generateColor(title),
+          } as React.CSSProperties
+        }
         data-vt={transitionName}
       >
+        <FakeBackdrop />
         <div className="flex items-center justify-between px-3">
           <div className="flex items-center gap-2">
             {lead}
@@ -65,21 +69,14 @@ const ItemsCard = ({
 };
 export const ItemsCardContent = ({ title, desc, children, number }: any) => {
   return (
-    <motion.div
-      className="my-2  text-ink border-0 "
-      whileHover={{
-        scale: 1.01,
-        boxShadow: "10px 10px 0px 0px rgba(0,0,0,0.75)",
-        border: "2px dashed var(--color-ink)",
-        transition: { duration: 0.3, ease: [0.019, 0.791, 0.352, 1.009] },
-      }}
-    >
+    // Hover styles live in globals.css (.card-item).
+    <div className="card-item my-2 text-ink border-0">
       <div className="card-entry-content mx-1 text-ink">
         <h3 className="text-xl text-ink text-nowrap">{title}</h3>
         <p className="">{desc}</p>
         <div className="flex my-2 justify-between">{children}</div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 export const ItemsCardLink = ({

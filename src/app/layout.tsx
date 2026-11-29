@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { Inter as FontSans } from "next/font/google";
 import "./globals.css";
 import Background from "./background";
-import Navbar from "./navbar";
 import SideNav from "@/components/side-nav";
 import SocialDock from "@/components/social-dock";
+import Switchboard from "@/components/switchboard";
 import { HistoryTracker } from "@/components/go-back";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 const fontSans = FontSans({
@@ -93,9 +93,9 @@ export default function RootLayout({
         />
         <Background />
         <SpeedInsights />
-        {/* <Navbar /> */}
         <SideNav />
         <SocialDock />
+        <Switchboard />
         <HistoryTracker />
         <div className="z-10 relative w-[85%] mx-auto pb-20">{children}</div>
       </body>

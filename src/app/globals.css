@@ -1,4 +1,3 @@
-@import url('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css');
 @import 'tailwindcss';
 
 @custom-variant dark (&:is(.dark *));
@@ -121,10 +120,14 @@
     --ease-out: cubic-bezier(0.019, 0.791, 0.352, 1.009);
     --pastel-saturation: 100%;
     --pastel-lightness: 90%;
-    --noise: url("data:image/svg+xml,%3C!-- svg: first layer --%3E%3Csvg viewBox='0 0 250 250' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='4' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    /* Same noise scale as before (250 units across the screen's short side),
+       drawn as a quarter-size tile that repeats, so it rasterizes 16x fewer
+       pixels. The filter region matches the tile so the tiles stitch. */
+    --noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 62.5 62.5' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='4' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
   }
   #noise {
     background-image: var(--noise);
+    background-size: min(25vw, 25dvh);
     width: 100%;
     min-height: 100dvh;
     height: fit-content;
@@ -275,8 +278,30 @@
   text-shadow: 1px 1px 11px rgba(150, 150, 150, 1);
 }
 
+/* Rainbow text. The text is white on black, and a wide gradient slides over
+   it with a multiply blend: white turns into the gradient, black stays black.
+   That looks the same as a gradient clipped to the text, but it moves with a
+   transform, so the browser doesn't repaint the text every frame. One
+   gradient tile is 3x the text width and moves left 2.5 text widths/second. */
 .rainbow-scroll-right {
   display: inline-block;
+  position: relative;
+  isolation: isolate;
+  clip-path: inset(0);
+  background-color: #000;
+  /* Keeps the clipped edge pixels fully black, so the gradient can't show
+     through where the edge falls between pixels. */
+  box-shadow: 0 0 0 2px #000;
+  color: #fff;
+}
+
+.rainbow-scroll-right::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 600%;
   background-image: linear-gradient(
     90deg,
     #ff4d4d,
@@ -288,28 +313,18 @@
     #ff4dbe,
     #ff4d4d
   );
-  background-size: 300% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  animation: rainbow-scroll-right 2.4s linear infinite;
+  background-size: 50% 100%;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  animation: rainbow-scroll-right 1.2s linear infinite;
 }
 
 @keyframes rainbow-scroll-right {
-  from {
-    background-position: 0% 50%;
-  }
-
   to {
-    background-position: 300% 50%;
+    translate: -50% 0;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rainbow-scroll-right {
-    animation: none;
-  }
-}
 
 /* Social dock slides up from below on first load. */
 .social-dock {
@@ -326,5 +341,297 @@
 @media (prefers-reduced-motion: reduce) {
   .social-dock {
     animation: none;
+  }
+}
+
+/* Background logos. Each layer is one repeating tile of a logo plus its
+   gaps, and the scroll moves one logo (one tile) every 4s, looping. */
+.bg-logos {
+  --bg-logo: clamp(100px, 14vmin, 150px);
+  --bg-pitch: calc(var(--bg-logo) * 1.12);
+  --bg-row: calc(var(--bg-logo) * 1.9);
+}
+
+.bg-layer {
+  container-type: inline-size;
+}
+
+/* Logos stay hidden until the intro starts (background.tsx adds
+   .bg-intro), then fade in through .bg-logos' opacity transition. */
+html:not(.bg-intro) .bg-logos {
+  opacity: 0;
+}
+
+html.bg-no-intro .bg-logos {
+  transition: none;
+}
+
+/* One tile wide, so translating by -100% moves exactly one logo. */
+.bg-mover {
+  position: relative;
+  width: var(--bg-pitch);
+  height: 100%;
+  /* Longhands: the CSS minifier turns a nameless `animation` shorthand
+     into `animation: none`. */
+  animation-duration: 4s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  /* Still until background.tsx starts the intro. */
+  animation-play-state: paused;
+}
+
+.bg-mover-left {
+  animation-name: bg-scroll-left;
+}
+
+.bg-mover-right {
+  animation-name: bg-scroll-right;
+}
+
+/* Two logos past both ends of the layer, so rows end off-screen. */
+.bg-track {
+  position: absolute;
+  top: 0;
+  left: calc(var(--bg-pitch) * -2);
+  width: calc(100cqw + var(--bg-pitch) * 4);
+  height: calc(100% + var(--bg-row) * 3);
+  background: url("/bg-logo.webp") 0 0 / var(--bg-pitch) var(--bg-row) repeat;
+}
+
+@keyframes bg-scroll-left {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -100% 0;
+  }
+}
+
+@keyframes bg-scroll-right {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+/* Card rows: grow, get a dashed border and a shadow on hover. Leaving
+   uses the shorter curves motion used to fall back to. */
+.card-item {
+  transition:
+    scale 60ms linear(0, 0.025, 0.089, 0.18, 0.286, 0.399, 1),
+    box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.35, 1),
+    border-width 0.3s cubic-bezier(0.25, 0.1, 0.35, 1),
+    border-color 0.3s cubic-bezier(0.25, 0.1, 0.35, 1);
+}
+
+@media (hover: hover) {
+  .card-item:hover {
+    scale: 1.01;
+    box-shadow: 10px 10px 0px 0px rgba(0, 0, 0, 0.75);
+    border: 2px dashed var(--color-ink);
+    transition-duration: 0.3s;
+    transition-timing-function: var(--ease-out);
+  }
+}
+
+/* Continuous animations stop for reduced motion, and pause while the
+   window isn't focused (background.tsx sets .window-blurred). */
+@media (prefers-reduced-motion: reduce) {
+  .rainbow-scroll-right::after,
+  .bg-mover {
+    animation: none;
+  }
+}
+
+.window-blurred .rainbow-scroll-right::after {
+  animation-play-state: paused;
+}
+
+/* Fake backdrop blur (src/components/fake-blur.tsx), switched on from the
+   switchboard. */
+.fake-backdrop {
+  display: none;
+}
+
+html[data-card-blur="fake"] .card-shell {
+  position: relative;
+  isolation: isolate;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: none !important;
+  border-color: transparent;
+  /* Let the backdrop reach under the dashed border, like the real one. */
+  overflow: clip;
+  overflow-clip-margin: 2px;
+}
+
+html[data-card-blur="fake"] .card-shell::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px dashed var(--color-ink);
+  pointer-events: none;
+}
+
+html[data-card-blur="fake"] .fake-backdrop {
+  display: block;
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* A copy of the viewport, pulled back so it lines up with the real one. */
+.fake-view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--fake-vw, 100vw);
+  height: var(--fake-vh, 100vh);
+  background: #fff;
+}
+
+.fake-page-bg {
+  position: absolute;
+  inset: 0;
+  background: var(--page-bg);
+}
+
+/* The noise blurred by 8px is almost flat: its average color. It only
+   covers the first screen of the page, like the real noise. */
+.fake-noise {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--fake-scroll-y, 0px));
+  height: 100dvh;
+  background: rgb(186 186 185 / 25%);
+}
+
+.fake-logos {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: opacity 700ms var(--ease-out);
+}
+
+html[data-calm] .fake-logos {
+  opacity: 0.15;
+}
+
+/* Pre-blurred tiles, baked for four logo sizes; pick the closest. */
+.fake-track {
+  background-image: url("/bg-logo-blur-100.webp");
+}
+
+@media (min-width: 775px) and (min-height: 775px) {
+  .fake-track {
+    background-image: url("/bg-logo-blur-117.webp");
+  }
+}
+
+@media (min-width: 893px) and (min-height: 893px) {
+  .fake-track {
+    background-image: url("/bg-logo-blur-133.webp");
+  }
+}
+
+@media (min-width: 1011px) and (min-height: 1011px) {
+  .fake-track {
+    background-image: url("/bg-logo-blur-150.webp");
+  }
+}
+
+.fake-tint {
+  position: absolute;
+  inset: 0;
+  background: var(--card-color);
+}
+
+@media (prefers-color-scheme: dark) {
+  .fake-view {
+    background: #000;
+  }
+}
+
+/* Switchboard (src/components/switchboard.tsx): each switch that is off is
+   listed in <html data-off>. */
+html[data-off~="layer1"] [data-bg-layer="1"],
+html[data-off~="layer2"] [data-bg-layer="2"],
+html[data-off~="noise"] #noise,
+html[data-off~="noise"] .fake-noise {
+  display: none;
+}
+
+html[data-off~="blend"] [data-bg-layer="1"] {
+  mix-blend-mode: normal;
+}
+
+html[data-off~="rainbow"] .rainbow-scroll-right::after {
+  animation-play-state: paused;
+}
+
+html[data-off~="cards"] .card-shell {
+  visibility: hidden;
+}
+
+html[data-card-blur="off"] .card-shell,
+html[data-off~="uiBlur"] .social-dock,
+html[data-off~="uiBlur"] .side-nav,
+html[data-off~="uiBlur"] .switchboard-ui {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Switchboard experiments: each changes one thing about the logo layers so
+   its cost can be measured. All off by default. */
+html[data-exp~="expNoRotate"] .bg-rotator {
+  transform: translate(-17.5%, -15.5556%) !important;
+}
+
+html[data-exp~="expScreenLayers"] .bg-layer {
+  width: 100%;
+  height: 100%;
+}
+
+html[data-exp~="expOpaqueLayers"] .bg-track {
+  background-color: #888;
+}
+
+html[data-exp~="expPlainLayers"] .bg-track {
+  background-image: none;
+  background-color: rgb(0 0 0 / 15%);
+}
+
+html[data-exp~="expNoClip"] .bg-logos {
+  overflow: visible;
+}
+
+/* A tiny dot sliding back and forth: the cheapest possible motion. */
+.exp-dot {
+  display: none;
+}
+
+html[data-exp~="expDot"] .exp-dot {
+  display: block;
+  position: fixed;
+  left: 50vw;
+  top: 50vh;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #000;
+  animation: exp-dot 2s linear infinite alternate;
+}
+
+@keyframes exp-dot {
+  from {
+    translate: -40px 0;
+  }
+  to {
+    translate: 40px 0;
   }
 }
